@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src https: data: blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Collection 5.0</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0f172a;color:#e5e7eb;font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    header{padding:24px 5%;background:#111827;border-bottom:1px solid #1f2937}
+    h1{margin:0 0 8px;font-size:32px}
+    p{margin:8px 0;color:#9fb0c7}
+    main{padding:20px 5% 40px}
+    .toolbar,.filters,.managebar,.pagetabs,.catalogtabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .toolbar,.filters,.managebar{margin:14px 0}
+    .catalogtabs,.pagetabs{margin:14px 0 10px}
+    button,input,select,textarea{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#fff}
+    button{cursor:pointer}
+    button.active{background:#0e7490;border-color:#22d3ee}
+    button.secondary{background:#111827}
+    button.warn{background:#7c2d12}
+    button.good{background:#14532d}
+    input,select,textarea{min-width:0}
+    textarea{width:100%;min-height:72px;resize:vertical}
+    #search{width:min(100%,380px)}
+    .small{font-size:12px;color:#9fb0c7}
+    .notice{min-height:1.2em;color:#fbbf24}
+    .panel{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:16px;margin:12px 0}
+    .panel h2,.panel h3{margin:0 0 10px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px}
+    .card{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:14px;overflow:hidden}
+    .art{height:250px;background:#020617;border:1px solid #1e293b;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;text-align:center;color:#93a7c0}
+    .art img{width:100%;height:100%;object-fit:contain;background:#fff}
+    .art.drag{outline:2px dashed #67e8f9;outline-offset:-6px}
+    .cover-placeholder{padding:14px}
+    .cover-placeholder strong{display:block;font-size:17px;margin-bottom:6px;color:#cbd5e1}
+    .missing-badge{position:absolute;top:10px;left:10px;background:#7c2d12;color:#fed7aa;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700}
+    .custom-badge{position:absolute;top:10px;right:10px;background:#14532d;color:#dcfce7;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700}
+    .title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:12px}
+    h4{margin:0;font-size:18px;line-height:1.25}
+    .meta{color:#9fb0c7;font-size:13px;margin-top:6px}
+    .price{font-size:22px;font-weight:700;margin:12px 0 10px}
+    .stack{display:grid;gap:8px}
+    .photo-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+    .photo-tools button,.photo-tools a{font-size:12px;padding:7px 9px;border-radius:8px}
+    .photo-tools a{background:#1e293b;border:1px solid #334155;color:#7dd3fc;text-decoration:none;display:inline-flex;align-items:center}
+    .two-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+    .muted{color:#94a3b8}
+    .hidden{display:none!important}
+    .footer-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    dialog{border:none;border-radius:16px;padding:0;max-width:640px;width:min(95vw,640px);background:#111827;color:#fff}
+    dialog::backdrop{background:rgba(0,0,0,.6)}
+    .dialog-body{padding:18px}
+    .dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .dialog-head h3{margin:0}
+    .dialog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+    label{display:grid;gap:6px}
+  body.light{filter:none;background:#eef2f7;color:#172033}body.light header,body.light .card,body.light .panel{background:#fff;color:#172033;border-color:#cbd5e1}body.light .meta,body.light .small,body.light p{color:#475569}body.light .price{color:#172033}</style>
+</head>
+<body>
+<header>
+  <h1>GAME COLLECTION 5.0</h1>
+  <p>Физические издания · EUR / PAL · цены в рублях · свои каталоги и страницы</p>
+  <div id="stats" class="small"></div>
+</header>
+<main>
+  <div class="catalogtabs" id="catalogTabs"></div>
+  <div class="pagetabs" id="pageTabs"></div>
+
+  <div class="filters">
+    <input id="search" placeholder="Поиск по названию или платформе">
+    <button id="toggleMissing" class="secondary">Без своего фото: выкл</button>
+    <button id="manageBtn">⚙ Управление</button><button id="githubBtn">GitHub · подключение</button><button id="syncNow">Сохранить в GitHub</button><span id="cloudStatus" class="small">Локальный режим</span><button id="addCatalogBtn">＋ Каталог</button>
+    <button id="addPageBtn">＋ Страница</button>
+    <button id="addItemBtn" class="good">＋ Карточка</button>
+  </div>
+
+  <div class="toolbar">
+    <button id="themeBtn">Светлая / тёмная тема</button><button id="exportCsv">Скачать CSV</button>
+    <button id="backupBtn">Сохранить копию</button>
+    <button id="restoreBtn">Загрузить копию</button>
+    <input id="restoreInput" type="file" accept=".json,application/json" hidden>
+  </div>
+
+  <p id="notice" class="notice" role="status"></p>
+  <p id="emptyCollection" hidden>Подключи GitHub или загрузи резервную копию, чтобы открыть коллекцию.</p>
+  <div id="grid" class="grid"></div>
+</main>
+
+<dialog id="editorDialog">
+  <form class="dialog-body" method="dialog" id="editorForm">
+    <div class="dialog-head">
+      <h3 id="editorTitle">Новая карточка</h3>
+      <button type="button" id="closeEditor">✕</button>
+    </div>
+    <div class="dialog-grid">
+      <label>Каталог
+        <select id="fCatalog"></select>
+      </label>
+      <label>Страница
+        <select id="fPage"></select>
+      </label>
+      <label>Название
+        <input id="fName" required>
+      </label>
+      <label>Платформа
+        <input id="fPlatform">
+      </label>
+      <label>Регион
+        <input id="fRegion" value="EUR / PAL">
+      </label>
+      <label>Носитель
+        <input id="fMedia" value="Картридж">
+      </label>
+      <label>Целевая цена, ₽
+        <input id="fPrice" type="number" min="0">
+      </label>
+      <label>Статус
+        <select id="fStatus">
+          <option>Ищу</option>
+          <option>Заказано</option>
+          <option>Куплено</option>
+          <option>Не нужно</option>
+          <option>Проверить</option>
+        </select>
+      </label>
+    </div>
+    <label style="margin-top:10px">Примечание
+      <textarea id="fNote"></textarea>
+    </label>
+    <div class="footer-actions">
+      <button type="submit" class="good">Сохранить</button>
+      <button type="button" id="deleteItemBtn" class="warn hidden">Удалить карточку</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="githubDialog">
+  <form class="dialog-body" id="githubForm" autocomplete="off">
+    <div class="dialog-head">
+      <h3>Подключение GitHub</h3>
+      <button type="button" id="closeGitHub" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="dialog-grid">
+      <label>Приватный репозиторий
+        <input id="githubRepo" value="Prushka147/game-collection-data" placeholder="владелец/репозиторий" required>
+      </label>
+      <label>Ветка
+        <input id="githubBranch" value="main" required>
+      </label>
+    </div>
+    <label>Токен GitHub для этого репозитория
+      <input id="githubToken" type="password" autocomplete="off" required>
+    </label>
+    <label><span><input id="rememberGitHub" type="checkbox"> Запомнить токен в этом браузере</span></label>
+    <p class="small">Токену нужен доступ Contents: Read and write. При запоминании браузер хранит его без шифрования.</p>
+    <button type="submit" class="good">Подключить</button>
+  </form>
+</dialog>
+
+<script src="./app.js"></script>
+</body>
+</html>
