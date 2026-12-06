@@ -195,7 +195,19 @@ function photoPanel(item, card){
     const customBadge = make('div', 'Своё фото');
     customBadge.className = 'custom-badge';
     art.append(customBadge);
-  } else if(item.coverUrl){const im=new Image();im.alt=item.name;im.onerror=()=>placeholderArt(item,art);im.referrerPolicy='no-referrer';im.loading='lazy';im.src=item.coverUrl;art.append(im);
+  } else if(item.coverUrl){
+    const image = new Image();
+    image.alt = item.coverCaption || item.name;
+    image.onerror = () => placeholderArt(item, art);
+    image.referrerPolicy = 'no-referrer';
+    image.loading = 'lazy';
+    image.src = item.coverUrl;
+    art.append(image);
+    if(item.coverCaption){
+      const caption = make('span', item.coverCaption);
+      caption.className = 'cover-caption';
+      art.append(caption);
+    }
   } else {
     placeholderArt(item, art);
   }
@@ -233,7 +245,19 @@ function photoPanel(item, card){
   art.ondrop = e => { e.preventDefault(); art.classList.remove('drag'); upload(e.dataTransfer.files[0]); };
 
   tools.append(uploadBtn, fileInput);
-  const urlBtn=make('button','URL обложки'); urlBtn.onclick=()=>{const v=prompt('Прямая HTTPS-ссылка на изображение (пусто — убрать)',item.coverUrl||'');if(v===null)return;if(v&&!/^https:\/\//i.test(v))return notice('Нужна HTTPS-ссылка');item.coverUrl=v.trim();persistState();renderGrid();};tools.append(urlBtn);
+  const urlBtn = make('button', 'URL обложки');
+  urlBtn.onclick = () => {
+    const value = prompt('Прямая HTTPS-ссылка на изображение (пусто — убрать)', item.coverUrl || '');
+    if(value === null) return;
+    const url = value.trim();
+    if(url && !/^https:\/\//i.test(url)) return notice('Нужна HTTPS-ссылка');
+    item.coverUrl = url;
+    delete item.coverCaption;
+    delete item.coverSource;
+    persistState();
+    renderGrid();
+  };
+  tools.append(urlBtn);
   if(photos[key]){
     const del = make('button', 'Удалить своё фото');
     del.type = 'button';
@@ -251,6 +275,13 @@ function photoPanel(item, card){
   search.target = '_blank';
   search.rel = 'noopener noreferrer';
   tools.append(search);
+  if(!photos[key] && typeof item.coverSource === 'string' && item.coverSource.startsWith('https://')){
+    const source = make('a', 'Источник фото');
+    source.href = item.coverSource;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    tools.append(source);
+  }
   card.append(tools);
 }
 
@@ -266,6 +297,39 @@ function matchesFilters(item){
     if(photos[keyForItem(item)]) return false;
   }
   return true;
+}
+
+const marketLabels = {
+  listings: 'Объявления',
+  archive: 'Архив объявлений',
+  used: 'Б/у в магазине',
+  retail: 'Новая в магазине',
+  sold: 'Зарубежные продажи'
+};
+const rubles = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 0});
+
+function renderMarket(card, market){
+  if(!market || !Number.isFinite(market.min) || market.min <= 0 ||
+     !marketLabels[market.kind] || !Array.isArray(market.sources)) return;
+  const panel = make('div');
+  panel.className = 'market';
+  const low = rubles.format(market.min);
+  const range = market.max > market.min ? low + '–' + rubles.format(market.max) : low;
+  panel.append(make('strong', 'Ориентир ' + range + ' ₽'));
+  panel.append(make('span', marketLabels[market.kind] + ' · ' + market.date));
+  if(market.note) panel.append(make('span', market.note));
+  const sources = make('div');
+  sources.className = 'market-sources';
+  for(const [index, url] of market.sources.entries()){
+    if(typeof url !== 'string' || !url.startsWith('https://')) continue;
+    const link = make('a', 'Источник' + (market.sources.length > 1 ? ' ' + (index + 1) : ''));
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    sources.append(link);
+  }
+  panel.append(sources);
+  card.append(panel);
 }
 
 function renderGrid(){
@@ -309,6 +373,7 @@ function renderGrid(){
 
     const price = make('div', 'Цель: ' + (Number(s.price || 0).toLocaleString('ru-RU')) + ' ₽');
     price.className = 'price';
+    renderMarket(card, item.market);
     card.append(price);
 
     const stack = make('div');
