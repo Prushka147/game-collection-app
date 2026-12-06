@@ -117,6 +117,15 @@ function renderPageTabs(){
 
 function placeholderArt(item, art){
   art.innerHTML = '';
+  if(item.catalog === 'DLC' && !item.coverUrl && !item.coverPack){
+    const symbol = make('span', 'DLC');
+    symbol.className = 'dlc-symbol';
+    const wrap = make('div');
+    wrap.className = 'cover-placeholder';
+    wrap.append(symbol, make('strong', item.name), make('span', 'Цифровое дополнение'));
+    art.append(wrap);
+    return;
+  }
   const badge = make('div', 'Нет обложки');
   badge.className = 'missing-badge';
   const wrap = make('div');
@@ -183,6 +192,67 @@ async function imageData(file){
   }
 }
 
+const coverPacks = new Map();
+
+async function fetchCoverPack(path){
+  const cacheKey = new URL('./' + path, location.href);
+  const localCache = await globalThis.caches?.open('game-collection-cover-packs-v1').catch(() => null);
+  const stored = await localCache?.match(cacheKey).catch(() => null);
+  if(stored) return stored.json();
+  if(!cloud) return null;
+  const file = await api('GET', undefined, path);
+  if(!file?.content) return null;
+  const data = decode64(file.content);
+  const pack = JSON.parse(data);
+  localCache?.put(cacheKey, new Response(data)).catch(() => {});
+  return pack;
+}
+
+async function coverImageSource(item){
+  const path = item.coverPack;
+  if(!/^cover-packs\/[a-f0-9]{64}\.json$/.test(path || '')) return item.coverUrl;
+  if(!coverPacks.has(path)){
+    const request = fetchCoverPack(path).catch(() => null).then(pack => {
+      if(!pack) coverPacks.delete(path);
+      return pack;
+    });
+    coverPacks.set(path, request);
+  }
+  const pack = await coverPacks.get(path);
+  const content = pack?.[item.id];
+  return typeof content === 'string' && /^[A-Za-z0-9+/]+=*$/.test(content)
+    ? 'data:image/jpeg;base64,' + content
+    : item.coverUrl;
+}
+
+function renderReferenceCover(item, art){
+  const image = new Image();
+  image.alt = item.name;
+  image.referrerPolicy = 'no-referrer';
+  image.loading = 'lazy';
+  image.onerror = () => {
+    if(item.coverUrl && image.getAttribute('src') !== item.coverUrl){
+      image.src = item.coverUrl;
+    }else{
+      placeholderArt(item, art);
+    }
+  };
+  if(item.coverCaption){
+    const caption = make('span', item.coverCaption);
+    caption.className = 'cover-caption';
+    art.append(caption);
+  }
+  coverImageSource(item).then(source => {
+    if(!art.isConnected) return;
+    if(!source){
+      placeholderArt(item, art);
+      return;
+    }
+    image.src = source;
+    art.prepend(image);
+  });
+}
+
 function photoPanel(item, card){
   const art = make('div');
   art.className = 'art';
@@ -195,19 +265,8 @@ function photoPanel(item, card){
     const customBadge = make('div', 'Своё фото');
     customBadge.className = 'custom-badge';
     art.append(customBadge);
-  } else if(item.coverUrl){
-    const image = new Image();
-    image.alt = item.coverCaption || item.name;
-    image.onerror = () => placeholderArt(item, art);
-    image.referrerPolicy = 'no-referrer';
-    image.loading = 'lazy';
-    image.src = item.coverUrl;
-    art.append(image);
-    if(item.coverCaption){
-      const caption = make('span', item.coverCaption);
-      caption.className = 'cover-caption';
-      art.append(caption);
-    }
+  } else if(item.coverPack || item.coverUrl){
+    renderReferenceCover(item, art);
   } else {
     placeholderArt(item, art);
   }
@@ -252,6 +311,7 @@ function photoPanel(item, card){
     const url = value.trim();
     if(url && !/^https:\/\//i.test(url)) return notice('Нужна HTTPS-ссылка');
     item.coverUrl = url;
+    delete item.coverPack;
     delete item.coverCaption;
     delete item.coverSource;
     persistState();
@@ -803,6 +863,7 @@ async function connectCloud(config){
     if(config.remember) localStorage.setItem(configKey, JSON.stringify(config));
     else localStorage.removeItem(configKey);
     ready = true;
+    renderGrid();
     cloudStatus('GitHub подключён');
     queueSync();
   }catch(error){
